@@ -50,7 +50,7 @@
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/shiva12140/Prepify.git
+git clone https://github.com/shivaaa-git/Prepify.git
 cd Prepify
 ```
 
@@ -119,4 +119,4 @@ Distributed under the [MIT License](LICENSE).
 
 ---
 
-*Built by **Shiva** ([shiva12140](https://github.com/shiva12140)).*
+*Built by **Shiva** ([shivaaa-git](https://github.com/shivaaa-git)).*
