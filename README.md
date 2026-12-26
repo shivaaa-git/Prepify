@@ -2,35 +2,31 @@
   <img src="assets/prepify-banner.jpg" alt="Prepify Banner" width="760" />
 </p>
 
-# ✨ Prepify — AI-Powered Interview & Study Assistant
+# Prepify
 
-**Prepify** is a full-stack AI preparation platform that helps students and job-seekers practice realistic voice mock interviews, chat with study PDFs via RAG, and generate quizzes directly from resumes or notes.
+Interview preparation and study assistant built with FastAPI, React, ChromaDB, Vapi voice interviews, and Groq LLM quizzes.
 
----
+## Features
 
-## 🚀 Features
+### Voice Mock Interviews
+- Real-time voice conversations with **Vapi**
+- Questions adapted to target role, experience level, and difficulty
+- Persistent transcripts and post-interview summaries
 
-### 🎤 AI Mock Interviews
-- Real-time voice conversations powered by **Vapi AI**
-- Dynamic questions adapted to your role, experience level, and difficulty
-- Automatic transcript persistence and post-interview summaries
+### PDF Study Notes & RAG Chat
+- Upload study PDFs and query them via Retrieval-Augmented Generation
+- Documents are chunked, embedded, and indexed in **ChromaDB**
+- Multi-session chat history
 
-### 📄 Smart Notes & PDF Chat (RAG)
-- Upload study PDFs and chat interactively using **Retrieval-Augmented Generation**
-- Documents are chunked, embedded, and indexed in **ChromaDB** for semantic retrieval
-- Persistent multi-session chat history
+### Resume & Notes Quizzes
+- Generate multiple-choice quizzes from uploaded resumes or study notes
+- Structured scoring and explanations via **Groq LLM**
 
-### 📝 Resume & Notes Quizzes
-- Upload your resume or notes to generate targeted multiple-choice quizzes
-- Powered by **Groq LLM** with structured evaluation and explanations
+### Progress Dashboard & Auth
+- Activity streaks, feedback scores, and topic breakdowns
+- Authentication with **Argon2** password hashing and **JWT** tokens
 
-### 📊 Performance Dashboard & 🔐 Auth
-- Yearly activity streaks, feedback scores, and skill radar charts
-- Secure authentication with **Argon2 hashing** and **JWT tokens**
-
----
-
-## 🧩 Tech Stack
+## Tech Stack
 
 | Layer | Technology |
 | :--- | :--- |
@@ -38,11 +34,9 @@
 | **Backend** | FastAPI, SQLAlchemy (async), Pydantic |
 | **Database** | SQLite (local dev) / PostgreSQL (production) |
 | **Vector Store** | ChromaDB |
-| **AI / Voice** | Groq LLM, Vapi AI, SentenceTransformers, LlamaIndex |
+| **LLM / Voice** | Groq LLM, Vapi, SentenceTransformers, LlamaIndex |
 
----
-
-## ⚙️ Local Development Setup
+## Local Setup
 
 ### Prerequisites
 - Python 3.10+
@@ -85,9 +79,7 @@ npm run dev
 - **Backend API:** http://localhost:8000
 - **Swagger Docs:** http://localhost:8000/docs
 
----
-
-## 🐳 Docker Setup (Production)
+## Docker Setup
 
 ```bash
 docker-compose up --build
@@ -95,9 +87,7 @@ docker-compose up --build
 
 Starts PostgreSQL, ChromaDB, FastAPI Backend, and Nginx Frontend together.
 
----
-
-## 🛠️ API Endpoints
+## API Endpoints
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
@@ -111,12 +101,11 @@ Starts PostgreSQL, ChromaDB, FastAPI Backend, and Nginx Frontend together.
 | `POST` | `/api/v1/quiz/notes` | Generate MCQ quiz from study notes |
 | `GET` | `/api/v1/dashboard/stats` | Fetch dashboard analytics & progress |
 
----
+## License
 
-## 📄 License
+MIT License. See [LICENSE](LICENSE).
 
-Distributed under the [MIT License](LICENSE).
+## Contributors
 
----
-
-*Built by **Shiva** ([shivaaa-git](https://github.com/shivaaa-git)).*
+- [Shiva Kumar](https://github.com/shivaaa-git)
+- [Adi](https://github.com/Adiiii-i)
