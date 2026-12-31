@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile, Response, Body
+from fastapi import APIRouter, Depends, HTTPException, File, UploadFile, Response, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import User
 from app.models.tables import PDFData
@@ -56,30 +56,31 @@ async def upload_notes(
     current_user: User = Depends(get_current_user)
 ):
 
-    safe_filename = f"{uuid.uuid4()}_{file.filename}"
+    clean_name = Path(file.filename or "upload.pdf").name or "upload.pdf"
+    safe_filename = f"{uuid.uuid4()}_{clean_name}"
     file_path = Path(UPLOAD_DIRECTORY) / safe_filename
-    
+
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
         chunks = await pdf_process(str(file_path))
-        
+
         if not chunks:
             raise ValueError("No text chunks could be extracted from this PDF.")
 
         full_text_preview = " ".join(chunks)[:2000]
         doc_embedding = embedding_model.encode(full_text_preview).tolist()
 
-        file.file.seek(0) 
-        
+        file.file.seek(0)
+
         new_doc = PDFData(
-            pdf_blob=file.file.read(),     
-            pdf_embedding=doc_embedding,        
+            pdf_blob=file.file.read(),
+            pdf_embedding=doc_embedding,
             user_id=current_user.id,
-            filename=file.filename 
+            filename=clean_name,
         )
-        
+
         db.add(new_doc)
         await db.commit()
         await db.refresh(new_doc)
@@ -87,27 +88,26 @@ async def upload_notes(
         ids = [str(uuid.uuid4()) for _ in chunks]
 
         metadatas = [{
-            "source_file": file.filename,
-            "pdf_id": new_doc.id, 
-            "chunk_index": i
+            "source_file": clean_name,
+            "pdf_id": new_doc.id,
+            "chunk_index": i,
         } for i in range(len(chunks))]
 
         await collection.add(
             ids=ids,
             documents=chunks,
-            metadatas=metadatas
+            metadatas=metadatas,
         )
 
         return {
-            "status": "success", 
-            "filename": file.filename, 
+            "status": "success",
+            "filename": clean_name,
             "doc_id": new_doc.id,
-            "chunks_ingested": len(chunks)
+            "chunks_ingested": len(chunks),
         }
 
     except Exception as e:
-        print(f"Error: {e}")
-        raise HTTPException(status_code=500, detail=f"Error processing PDF: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error processing PDF: {str(e)}") from e
         
     finally:
         # Cleanup temp file
@@ -187,6 +187,12 @@ async def get_history(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    session_res = await db.execute(
+        select(ChatSession).where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
+    if session_res.scalar_one_or_none() is None:
+        raise HTTPException(404, "Session not found")
+
     result = await db.execute(
         select(ChatMessage)
         .where(ChatMessage.session_id == session_id)
@@ -194,9 +200,6 @@ async def get_history(
     )
     return result.scalars().all()
 
-# -------------------------
-# 2. Chat with Memory
-# -------------------------
 
 @router.post("/chat/{session_id}")
 async def chat_session(
@@ -206,8 +209,9 @@ async def chat_session(
     collection: Collection = Depends(get_chroma_collection),
     current_user: User = Depends(get_current_user)
 ):
-    # 1. Verify Session
-    session_res = await db.execute(select(ChatSession).where(ChatSession.id == session_id))
+    session_res = await db.execute(
+        select(ChatSession).where(ChatSession.id == session_id, ChatSession.user_id == current_user.id)
+    )
     session = session_res.scalar_one_or_none()
     if not session:
         raise HTTPException(404, "Session not found")
@@ -253,18 +257,13 @@ async def ensure_pdf_in_chroma(pdf_id: int, db: AsyncSession, collection: Collec
     Checks if embeddings exist for the given PDF ID.
     If not, it fetches the blob from SQL, chunks it, and re-uploads to Chroma.
     """
-    # 1. Check Chroma first (Fast check)
-    # We query for just 1 ID to see if any exist with this metadata
     existing = await collection.get(
         where={"pdf_id": pdf_id},
         limit=1
     )
-    
-    if existing and len(existing['ids']) > 0:
-        print(f"✅ Embeddings found for PDF {pdf_id}. No action needed.")
-        return
 
-    print(f"⚠️ Embeddings missing for PDF {pdf_id}. Restoring from SQL...")
+    if existing and len(existing["ids"]) > 0:
+        return
 
     # 2. Fetch Blob from SQL
     result = await db.execute(select(PDFData).where(PDFData.id == pdf_id))
@@ -298,17 +297,14 @@ async def ensure_pdf_in_chroma(pdf_id: int, db: AsyncSession, collection: Collec
             "chunk_index": i
         } for i in range(len(chunks))]
 
-        # Re-add to Chroma
         await collection.add(
             ids=ids,
             documents=chunks,
-            metadatas=metadatas
+            metadatas=metadatas,
         )
-        print(f"♻️ Successfully restored {len(chunks)} chunks for PDF {pdf_id}")
 
     except Exception as e:
-        print(f"❌ Error restoring PDF: {e}")
-        raise HTTPException(500, f"Failed to restore PDF embeddings: {str(e)}")
+        raise HTTPException(500, f"Failed to restore PDF embeddings: {str(e)}") from e
         
     finally:
         # Cleanup temp file
@@ -343,9 +339,9 @@ async def get_pdf_content(
     if not pdf:
         raise HTTPException(status_code=404, detail="Note not found")
 
-    # FIX: Add 'Content-Disposition: inline' to tell browser to render it
+    safe_disp_name = Path(pdf.filename or "note.pdf").name.replace('"', "").replace("\r", "").replace("\n", "")
     headers = {
-        "Content-Disposition": f"inline; filename={pdf.filename}"
+        "Content-Disposition": f'inline; filename="{safe_disp_name}"'
     }
     
     return Response(

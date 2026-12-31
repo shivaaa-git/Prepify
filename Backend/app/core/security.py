@@ -6,14 +6,15 @@ from app.config import settings
 
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
-def verify_password(plain_password: str, hashed_password:str) -> bool:
+def verify_password(plain_password: str, hashed_password: str) -> bool:
     password_bytes = plain_password.encode("utf-8")[:72]
     plain_password_truncated = password_bytes.decode("utf-8", errors="ignore")
-    return pwd_context.verify(plain_password, hashed_password)
+    return pwd_context.verify(plain_password_truncated, hashed_password)
+
 
 def get_password_hash(password: str) -> str:
-    password_bytes = password.encode('utf-8')[:72]
-    password_truncated = password_bytes.decode("utf-8", errors='ignore')
+    password_bytes = password.encode("utf-8")[:72]
+    password_truncated = password_bytes.decode("utf-8", errors="ignore")
     return pwd_context.hash(password_truncated)
 
 def create_access_token(data: dict, expires_deltas: Optional[timedelta] = None) -> str:

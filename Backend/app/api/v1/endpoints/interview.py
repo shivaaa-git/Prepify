@@ -1,13 +1,9 @@
 import os
-from app.models import User
-import uvicorn
-from fastapi import APIRouter, HTTPException, Request, Depends
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-from app.config import settings
+import re
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 from vapi import Vapi
 from dotenv import load_dotenv
-from app.api.deps import get_db, get_current_user, get_chroma_collection
 
 load_dotenv()
 
@@ -50,9 +46,6 @@ async def get_vapi_config(data: ConfigRequest):
         )
 
     try:
-        print(f"\n--- New Interview Request ---")
-        print(f"👤 User: {data.name}, Role: {data.job_role}, Exp: {data.experience}, Level: {data.level}")
-
         system_prompt = (
             f"You are the hiring manager at a tech company. You are conducting a strict 5-minute screening interview "
             f"with {data.name} for a {data.job_role} role. The candidate has {data.experience} years of experience. "
@@ -147,47 +140,34 @@ async def get_vapi_config(data: ConfigRequest):
         }
 
     except Exception as e:
-        print(f"❌ Vapi Configuration Error: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to configure agent: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to configure agent: {str(e)}") from e
 
 
 @router.post("/api/webhook")
 async def vapi_webhook_receiver(request: Request):
-    """
-    Endpoint that receives asynchronous events from Vapi's servers.
-    Saves transcripts to a local file.
-    """
+    """Receive Vapi webhook events and append transcripts safely by sanitized call ID."""
     payload = await request.json()
     message = payload.get("message", {})
-    call_id = payload.get("call", {}).get("id", "unknown_call")
-    
+    raw_call_id = payload.get("call", {}).get("id") or "unknown_call"
+    safe_call_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(raw_call_id))[:120] or "unknown_call"
+
     os.makedirs("transcripts", exist_ok=True)
+    transcript_path = os.path.join("transcripts", f"{safe_call_id}.txt")
 
     if message.get("type") == "transcript" and message.get("transcriptType") == "final":
-        transcript_text = message.get('transcript')
-        role = message.get('role', 'unknown')
+        transcript_text = message.get("transcript")
+        role = message.get("role", "unknown")
 
-        try:
-            with open(f"transcripts/{call_id}.txt", "a", encoding="utf-8") as f:
-                f.write(f"{role.upper()}: {transcript_text}\n")
-            print(f"🗣️ [Saved] {role.upper()}: {transcript_text}")
-        except Exception as e:
-            print(f"❌ Error saving transcript: {e}")
+        with open(transcript_path, "a", encoding="utf-8") as f:
+            f.write(f"{role.upper()}: {transcript_text}\n")
 
     elif message.get("type") == "end-of-call-report":
         metadata = payload.get("assistant", {}).get("metadata", {})
-        summary = message.get('summary', 'N/A')
-        
-        # Save summary to the same file
-        try:
-            with open(f"transcripts/{call_id}.txt", "a", encoding="utf-8") as f:
-                f.write(f"\n--- SUMMARY ---\n{summary}\n")
-        except Exception as e:
-            print(f"❌ Error saving summary: {e}")
+        summary = message.get("summary", "N/A")
 
-        print(f"\n--- 🏁 Call Ended Report ---")
-        print(f"  User: {metadata.get('user_name')}")
-        print(f"  Summary: {summary}")
-        print(f"---------------------------\n")
+        with open(transcript_path, "a", encoding="utf-8") as f:
+            f.write(f"\n--- SUMMARY ---\n{summary}\n")
+            if metadata.get("user_name"):
+                f.write(f"USER: {metadata.get('user_name')}\n")
 
     return {"status": "ok"}

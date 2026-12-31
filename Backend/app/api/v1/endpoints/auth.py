@@ -9,38 +9,48 @@ from app.core import verify_password, get_password_hash, create_access_token
 from app.api.deps import get_db
 from app.config import settings
 
-
 router = APIRouter()
 
 
 @router.post("/register", response_model=dict)
 async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
     try:
-        result = await db.execute(select(User).filter(User.email == user.email))
-        existing_user = result.scalar_one_or_none()
-
-        if existing_user:
+        existing_email = (
+            await db.execute(select(User).filter(User.email == user.email))
+        ).scalar_one_or_none()
+        if existing_email:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail='Username already registered'
+                detail="Email already registered",
             )
+
+        existing_username = (
+            await db.execute(select(User).filter(User.username == user.username))
+        ).scalar_one_or_none()
+        if existing_username:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Username already taken",
+            )
+
         new_user = User(
             username=user.username,
             email=user.email,
-            hashed_password=get_password_hash(user.password)
+            hashed_password=get_password_hash(user.password),
         )
         db.add(new_user)
         await db.commit()
 
-        return {"message": "User registered sucessfully", "username": user.username}
+        return {"message": "User registered successfully", "username": user.username}
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f'registered failed: {str(e)}'
-        )
-    
+            detail=f"Registration failed: {str(e)}",
+        ) from e
+
+
 @router.post("/login", response_model=LoginResponse)
 async def login(request: LoginRequest, db: AsyncSession = Depends(get_db)):
     try:
@@ -57,18 +67,18 @@ async def login(request: LoginRequest, db: AsyncSession = Depends(get_db)):
         access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = create_access_token(
             data={"sub": user.username},
-            expires_deltas=access_token_expires
+            expires_deltas=access_token_expires,
         )
 
         return LoginResponse(
             access_token=access_token,
             token_type="bearer",
-            username=user.username
+            username=user.username,
         )
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Login failed: {str(e)}"
-        )
+            detail=f"Login failed: {str(e)}",
+        ) from e
