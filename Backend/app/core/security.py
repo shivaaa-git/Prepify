@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from passlib.context import CryptContext
 from jose import jwt
@@ -18,7 +18,7 @@ def get_password_hash(password: str) -> str:
 
 def create_access_token(data: dict, expires_deltas: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
-    expire = datetime.now() + (expires_deltas or  timedelta(minutes=15))
+    expire = datetime.now(timezone.utc) + (expires_deltas or timedelta(minutes=15))
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt

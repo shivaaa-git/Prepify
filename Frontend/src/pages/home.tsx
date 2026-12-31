@@ -453,7 +453,7 @@ const AIInterviewPlatform: React.FC<AIInterviewPlatformProps> = ({
           </p>
         </div>
         <div className="flex items-center gap-5 mt-4 sm:mt-0">
-          <a href="https://github.com/shiva12140/Prepify" target="_blank" rel="noopener noreferrer" className="hover:text-[#ACC8A2] transition">
+          <a href="https://github.com/shivaaa-git/Prepify" target="_blank" rel="noopener noreferrer" className="hover:text-[#ACC8A2] transition">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="24"

@@ -82,6 +82,8 @@ npm run dev
 ## Docker Setup
 
 ```bash
+cp Backend/.env.example .env
+# Fill in GROQ_API_KEY, VAPI_PRIVATE_KEY, VAPI_PUBLIC_KEY, and SECRET_KEY
 docker-compose up --build
 ```
 

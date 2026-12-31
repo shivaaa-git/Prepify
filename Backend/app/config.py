@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     APP_DESCRIPTION: str = "FastAPI + PostgreSQL with SQLAlchemy async"
 
-    CORS_ORIGINS: list = ["*"]
+    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     chroma_host: str
     chroma_port: int
